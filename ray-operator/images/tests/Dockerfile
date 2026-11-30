@@ -25,6 +25,7 @@ COPY ray-operator .
 RUN rm -rf vendor
 
 COPY ray-operator/images/tests/.env-odh .env-odh
+COPY ray-operator/images/tests/.env-odh-ppc64le .env-odh-ppc64le
 
 COPY ray-operator/images/tests/run-tests.sh .
 

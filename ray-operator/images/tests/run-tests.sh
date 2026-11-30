@@ -1,8 +1,35 @@
 #!/bin/bash
 
+# A Ray image supplied by the caller (e.g. Jenkins passes it with podman --env-file)
+# must win; .env-odh would otherwise overwrite it. Empty values are ignored.
+CALLER_RAY_IMAGE="${KUBERAY_TEST_RAY_IMAGE:-}"
+
+# Print the cluster architecture only if all nodes agree; print nothing otherwise
+# (also when the cluster cannot be reached). KUBERAY_TEST_CLUSTER_ARCH skips the lookup.
+detect_cluster_arch() {
+    if [[ -n "${KUBERAY_TEST_CLUSTER_ARCH:-}" ]]; then
+        echo "${KUBERAY_TEST_CLUSTER_ARCH}"
+        return
+    fi
+    local archs
+    archs=$(timeout 30 oc get nodes -o jsonpath='{range .items[*]}{.status.nodeInfo.architecture}{"\n"}{end}' 2>/dev/null | sort -u)
+    if [[ -n "$archs" && "$(wc -l <<< "$archs")" -eq 1 ]]; then
+        echo "$archs"
+    fi
+}
+
 set -o allexport
 # shellcheck disable=SC1091
 source .env-odh
+
+CLUSTER_ARCH="$(detect_cluster_arch)"
+echo "Cluster architecture: ${CLUSTER_ARCH:-unknown}"
+if [[ -f ".env-odh-${CLUSTER_ARCH}" ]]; then
+    echo "Applying architecture-specific settings from .env-odh-${CLUSTER_ARCH}"
+    # shellcheck disable=SC1090
+    source ".env-odh-${CLUSTER_ARCH}"
+fi
+
 set +o allexport
 
 # Jenkins shift-left: podman --userns=keep-id --user <agent-uid>.
